@@ -224,10 +224,24 @@
       border: 1px solid rgba(6, 182, 212, 0.35);
       color: #a5f3fc;
       font-size: 13px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
     }
 
     .track-banner.active {
-      display: block;
+      display: flex;
+    }
+
+    .track-banner.tracked {
+      background: rgba(16, 185, 129, 0.12);
+      border-color: rgba(16, 185, 129, 0.38);
+      color: #6ee7b7;
+    }
+
+    .track-banner-text {
+      word-break: break-word;
     }
 
     .subtitle {
@@ -275,18 +289,6 @@
       flex-wrap: wrap;
     }
 
-    .captcha-fallback {
-      display: none;
-      align-items: center;
-      gap: 8px;
-      font-size: 13px;
-      color: var(--text-muted);
-    }
-
-    .captcha-fallback.visible {
-      display: flex;
-    }
-
     .btn {
       padding: 12px 18px;
       border: none;
@@ -299,9 +301,9 @@
     }
 
     .btn-sm {
-      padding: 8px 13px;
-      font-size: 12.5px;
-      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 12px;
+      border-radius: 9px;
     }
 
     .btn:active:not(:disabled) {
@@ -695,7 +697,12 @@
       </div>
     </div>
 
-    <div id="trackBanner" class="track-banner"></div>
+    <div id="trackBanner" class="track-banner">
+      <span id="trackBannerText" class="track-banner-text"></span>
+      <button type="button" class="btn btn-danger btn-sm" id="trashTrackBtn" onclick="trashTrackedData()">
+        Trash
+      </button>
+    </div>
 
     <p class="subtitle">
       Enter any IPv4 or IPv6 address to inspect its network, ISP, VPN status, and approximate geographic location. Leave the input blank to check your current public IP.
@@ -713,13 +720,9 @@
       <button class="btn btn-secondary" id="myIpBtn" onclick="lookupMyIP(false)">My IP</button>
     </div>
 
-    <!-- Google reCAPTCHA v2 Box -->
+    <!-- Google reCAPTCHA v2 Box (Live Site Key Required) -->
     <div class="captcha-box" id="captchaBox">
-      <div id="recaptchaWidget" data-sitekey="6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI"></div>
-      <div id="captchaFallback" class="captcha-fallback">
-        <input type="checkbox" id="humanCheck" />
-        <label for="humanCheck">I am not a bot (local/unconfigured fallback)</label>
-      </div>
+      <div id="recaptchaWidget"></div>
     </div>
 
     <div id="statusBar" class="status-bar">Ready.</div>
@@ -821,8 +824,8 @@
   </div>
 
   <script>
-    // Replace with your live Google reCAPTCHA v2 Site Key for production domains
-    const RECAPTCHA_SITE_KEY = "6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI";
+    // Put your live Google reCAPTCHA v2 Site Key here (test key removed)
+    const RECAPTCHA_SITE_KEY = "";
     const FIREBASE_DB_URL = "";
     const LOCAL_LOGS_KEY = "ip_finder_visitor_logs_v1";
 
@@ -831,37 +834,84 @@
     let recaptchaWidgetId = null;
 
     const urlParams = new URLSearchParams(window.location.search);
-    const activeTrackCode = (urlParams.get("track") || "").trim();
-    const activeTrackLabel = (urlParams.get("label") || "").trim();
+    let activeTrackCode = (urlParams.get("track") || "").trim();
+    let activeTrackLabel = (urlParams.get("label") || "").trim();
+    let trackPhase = (activeTrackCode || activeTrackLabel) ? "Tracking" : "";
 
-    function mountRecaptcha() {
-      const container = document.getElementById("recaptchaWidget");
-      const fallback = document.getElementById("captchaFallback");
-      container.setAttribute("data-sitekey", RECAPTCHA_SITE_KEY);
+    function formatSessionDisplay() {
+      const base = activeTrackLabel
+        ? `${activeTrackCode || "link"} (${activeTrackLabel})`
+        : (activeTrackCode || "link");
+      return `${base} (${trackPhase})`;
+    }
+
+    function updateTrackingBanner(phase) {
+      const banner = document.getElementById("trackBanner");
+      const textEl = document.getElementById("trackBannerText");
+
+      if (!activeTrackCode && !activeTrackLabel) {
+        banner.classList.remove("active", "tracked");
+        textEl.textContent = "";
+        return;
+      }
+
+      if (phase) {
+        trackPhase = phase;
+      }
+
+      textEl.textContent = `Tracking Link Active — Session: ${formatSessionDisplay()}`;
+      banner.classList.add("active");
+      banner.classList.toggle("tracked", trackPhase === "Tracked");
+    }
+
+    function trashTrackedData() {
+      const targetTag = activeTrackLabel
+        ? `${activeTrackCode || "custom"}:${activeTrackLabel}`
+        : activeTrackCode;
+
+      if (targetTag) {
+        try {
+          const existing = JSON.parse(localStorage.getItem(LOCAL_LOGS_KEY) || "[]");
+          const filtered = existing.filter((row) => row.trackTag !== targetTag);
+          localStorage.setItem(LOCAL_LOGS_KEY, JSON.stringify(filtered));
+        } catch {}
+      }
+
+      activeTrackCode = "";
+      activeTrackLabel = "";
+      trackPhase = "";
+      hasLoggedCurrentVisit = false;
+
+      const cleanUrl = `${window.location.origin}${window.location.pathname}`;
+      window.history.replaceState({}, document.title, cleanUrl);
+      updateTrackingBanner("");
+      setStatus("Tracked session data trashed and session cleared.", "success");
+    }
+
+    function mountRecaptcha(retryCount = 0) {
+      if (!RECAPTCHA_SITE_KEY) {
+        setStatus("Set RECAPTCHA_SITE_KEY in script to enable live Google reCAPTCHA.", "warn");
+        return;
+      }
 
       if (window.grecaptcha && typeof window.grecaptcha.render === "function") {
         try {
           recaptchaWidgetId = window.grecaptcha.render("recaptchaWidget", {
             sitekey: RECAPTCHA_SITE_KEY
           });
-          fallback.classList.remove("visible");
-          return;
-        } catch {
-          fallback.classList.add("visible");
-        }
-      } else {
-        fallback.classList.add("visible");
+        } catch {}
+      } else if (retryCount < 15) {
+        setTimeout(() => mountRecaptcha(retryCount + 1), 300);
       }
     }
 
     function isCaptchaVerified() {
+      if (!RECAPTCHA_SITE_KEY) {
+        return false;
+      }
       if (window.grecaptcha && recaptchaWidgetId !== null) {
         const token = window.grecaptcha.getResponse(recaptchaWidgetId);
-        if (token && token.length > 0) return true;
-      }
-      const fallback = document.getElementById("captchaFallback");
-      if (fallback.classList.contains("visible")) {
-        return Boolean(document.getElementById("humanCheck").checked);
+        return Boolean(token && token.length > 0);
       }
       return false;
     }
@@ -871,17 +921,6 @@
         try {
           window.grecaptcha.reset(recaptchaWidgetId);
         } catch {}
-      }
-      const chk = document.getElementById("humanCheck");
-      if (chk) chk.checked = false;
-    }
-
-    function initTrackingBanner() {
-      const banner = document.getElementById("trackBanner");
-      if (activeTrackCode || activeTrackLabel) {
-        const tag = activeTrackLabel ? `${activeTrackCode || "link"} (${activeTrackLabel})` : activeTrackCode;
-        banner.textContent = `Tracking Link Active — Session tag: ${tag}`;
-        banner.classList.add("active");
       }
     }
 
@@ -904,9 +943,8 @@
     function generateTrackingLink() {
       const labelRaw = document.getElementById("trackLabelInput").value.trim();
       const code = Math.random().toString(36).substring(2, 8).toUpperCase();
-      const cleanBase = window.location.href.split("?")[0].split("#")[0];
-      const params = new URLSearchParams();
-      params.set("track", code);
+      const cleanBase = `${window.location.origin}${window.location.pathname}`;
+      const params = new URLSearchParams({ track: code });
       if (labelRaw) params.set("label", labelRaw);
 
       const fullUrl = `${cleanBase}?${params.toString()}`;
@@ -947,7 +985,6 @@
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(entry)
           });
-          return;
         } catch {}
       }
 
@@ -956,6 +993,10 @@
         existing.unshift(entry);
         localStorage.setItem(LOCAL_LOGS_KEY, JSON.stringify(existing.slice(0, 100)));
       } catch {}
+
+      if (activeTrackCode || activeTrackLabel) {
+        updateTrackingBanner("Tracked");
+      }
     }
 
     function showVpnPopup(ip, reason) {
@@ -1058,9 +1099,15 @@
       const rawInput = document.getElementById("ipInput").value.trim();
       const resultsSection = document.getElementById("resultsSection");
 
-      if (requireCaptcha && !isCaptchaVerified()) {
-        setStatus("Please complete the reCAPTCHA verification first.", "warn");
-        return;
+      if (requireCaptcha) {
+        if (!RECAPTCHA_SITE_KEY) {
+          setStatus("RECAPTCHA_SITE_KEY is not configured.", "error");
+          return;
+        }
+        if (!isCaptchaVerified()) {
+          setStatus("Please complete the reCAPTCHA verification first.", "warn");
+          return;
+        }
       }
 
       if (rawInput && !isValidIP(rawInput)) {
@@ -1086,7 +1133,7 @@
 
         if ((isOwnVisit || !rawInput) && !hasLoggedCurrentVisit) {
           hasLoggedCurrentVisit = true;
-          saveVisitorLog(info);
+          await saveVisitorLog(info);
         }
 
         if (info.isVpn) {
@@ -1179,8 +1226,8 @@
     });
 
     window.addEventListener("DOMContentLoaded", () => {
-      initTrackingBanner();
-      setTimeout(mountRecaptcha, 350);
+      updateTrackingBanner("Tracking");
+      mountRecaptcha();
       lookupMyIP(false);
     });
   </script>
