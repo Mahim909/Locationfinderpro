@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IP Geolocation Lookup — v1.0.0</title>
+  <style>
+    :root {
+      --bg: #070d1a;
+      --bg-glow: radial-gradient(circle at 20% 10%, rgba(59, 130, 246, 0.16), transparent 45%),
+                 radial-gradient(circle at 85% 80%, rgba(16, 185, 129, 0.12), transparent 45%);
+      --surface: rgba(15, 23, 42, 0.88);
+      --surface-alt: rgba(9, 15, 30, 0.92);
+      --border: rgba(148, 163, 184, 0.18);
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --error: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      background-image: var(--bg-glow);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 32px 16px;
+      overflow-x: hidden;
+    }
+
+    .app-wrapper {
+      width: 100%;
+      max-width: 780px;
+      background: var(--surface);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px;
+      box-shadow: 0 24px 50px rgba(0, 0, 0, 0.45);
+      animation: cardEntrance 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    @keyframes cardEntrance {
+      from {
+        opacity: 0;
+        transform: translateY(18px) scale(0.985);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    @keyframes modalPop {
+      from {
+        opacity: 0;
+        transform: translateY(14px) scale(0.94);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.55; }
+    }
+
+    @keyframes staggerUp {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .live-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--success);
+      box-shadow: 0 0 10px var(--success);
+      animation: pulseDot 2s infinite ease-in-out;
+    }
+
+    .header h1 {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+
+    .version-badge {
+      background: rgba(59, 130, 246, 0.15);
+      color: #60a5fa;
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+    }
+
+    .subtitle {
+      color: var(--text-muted);
+      font-size: 14px;
+      margin-bottom: 20px;
+      line-height: 1.55;
+    }
+
+    .search-bar {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    input[type="text"] {
+      flex: 1;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 13px 16px;
+      border-radius: 10px;
+      font-size: 15px;
+      outline: none;
+      transition: border-color 0.25s, box-shadow 0.25s, transform 0.2s;
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+    }
+
+    .btn {
+      padding: 13px 20px;
+      border: none;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.18s ease, background 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+      box-shadow: 0 8px 20px rgba(37, 99, 235, 0.28);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background: var(--surface-alt);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--primary);
+      transform: translateY(-1px);
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: rgba(239, 68, 68, 0.28);
+    }
+
+    .btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .status-bar {
+      font-size: 13px;
+      min-height: 22px;
+      margin-bottom: 18px;
+      color: var(--text-muted);
+      transition: color 0.2s ease;
+    }
+
+    .status-bar.error {
+      color: var(--error);
+      font-weight: 500;
+    }
+
+    .status-bar.success {
+      color: var(--success);
+    }
+
+    .status-bar.warn {
+      color: var(--warning);
+    }
+
+    .results-section {
+      display: none;
+    }
+
+    .results-section.visible {
+      display: block;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .info-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      transition: transform 0.2s ease, border-color 0.2s ease;
+      animation: staggerUp 0.35s ease backwards;
+    }
+
+    .info-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(59, 130, 246, 0.45);
+    }
+
+    .info-card:nth-child(2) { animation-delay: 0.04s; }
+    .info-card:nth-child(3) { animation-delay: 0.08s; }
+    .info-card:nth-child(4) { animation-delay: 0.12s; }
+    .info-card:nth-child(5) { animation-delay: 0.16s; }
+    .info-card:nth-child(6) { animation-delay: 0.20s; }
+    .info-card:nth-child(7) { animation-delay: 0.24s; }
+    .info-card:nth-child(8) { animation-delay: 0.28s; }
+    .info-card:nth-child(9) { animation-delay: 0.32s; }
+
+    .info-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .info-value {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .tag-safe {
+      color: var(--success);
+    }
+
+    .tag-vpn {
+      color: var(--error);
+    }
+
+    .map-container {
+      width: 100%;
+      height: 260px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      margin-bottom: 16px;
+      background: var(--surface-alt);
+      animation: staggerUp 0.4s ease backwards;
+      animation-delay: 0.25s;
+    }
+
+    .map-container iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+
+    .actions-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .external-link {
+      color: #60a5fa;
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .external-link:hover {
+      text-decoration: underline;
+    }
+
+    .footer-note {
+      margin-top: 24px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      font-size: 12.5px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      line-height: 1.5;
+    }
+
+    .dev-credit strong {
+      color: var(--text);
+    }
+
+    .dev-credit a {
+      color: #60a5fa;
+      text-decoration: none;
+    }
+
+    .dev-credit a:hover {
+      text-decoration: underline;
+    }
+
+    /* Popup Overlay & Modal */
+    .popup-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.82);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 9999;
+    }
+
+    .popup-backdrop.active {
+      display: flex;
+    }
+
+    .popup-card {
+      width: 100%;
+      max-width: 440px;
+      background: #111827;
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.65);
+      animation: modalPop 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .popup-badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    .popup-card h2 {
+      font-size: 20px;
+      margin-bottom: 10px;
+      color: #ffffff;
+    }
+
+    .popup-card p {
+      font-size: 14px;
+      color: var(--text-muted);
+      line-height: 1.55;
+      margin-bottom: 18px;
+    }
+
+    .popup-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+    }
+
+    @media (max-width: 560px) {
+      .search-bar {
+        flex-direction: column;
+      }
+      .app-wrapper {
+        padding: 20px 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-wrapper" id="mainApp">
+    <div class="header">
+      <div class="title-group">
+        <span class="live-dot" aria-hidden="true"></span>
+        <h1>IP Geolocation Finder</h1>
+      </div>
+      <span class="version-badge">Web Version 1.0.0</span>
+    </div>
+
+    <p class="subtitle">
+      Enter any IPv4 or IPv6 address to inspect its network, ISP, VPN status, and approximate geographic location. Leave the input blank to check your current public IP.
+    </p>
+
+    <div class="search-bar">
+      <input
+        type="text"
+        id="ipInput"
+        placeholder="Enter IP address (e.g., 8.8.8.8 or 1.1.1.1)"
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <button class="btn btn-primary" id="lookupBtn" onclick="lookupIP()">Lookup IP</button>
+      <button class="btn btn-secondary" id="myIpBtn" onclick="lookupMyIP()">My IP</button>
+    </div>
+
+    <div id="statusBar" class="status-bar">Ready.</div>
+
+    <div id="resultsSection" class="results-section">
+      <div class="grid">
+        <div class="info-card">
+          <div class="info-label">IP Address</div>
+          <div class="info-value" id="valIp">-</div>
+        </div>
+        <div class="info-card">
+          <div class="info-label">VPN / Proxy Status</div>
+          <div class="info-value" id="valVpn">-</div>
+        </div>
+        <div class="info-card">
+          <div class="info-label">Country</div>
+          <div class="info-value" id="valCountry">-</div>
+        </div>
+        <div class="info-card">
+          <div class="info-label">Region / State</div>
+          <div class="info-value" id="valRegion">-</div>
+        </div>
+        <div class="info-card">
+          <div class="info-label">City</div>
+          <div class="info-value" id="valCity">-</div>
+        </div>
+        <div class="info-card">
+          <div class="info-label">ISP / Organization</div>
+          <div class="info-value" id="valIsp">-</div>
+        </div>
+        <div class="info-card">
+          <div class="info-label">ASN</div>
+          <div class="info-value" id="valAsn">-</div>
+        </div>
+        <div class="info-card">
+          <div class="info-label">Timezone</div>
+          <div class="info-value" id="valTimezone">-</div>
+        </div>
+        <div class="info-card">
+          <div class="info-label">Coordinates (Lat, Lon)</div>
+          <div class="info-value" id="valCoords">-</div>
+        </div>
+      </div>
+
+      <div class="map-container" id="mapBox">
+        <iframe id="mapFrame" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+      </div>
+
+      <div class="actions-row">
+        <a id="googleMapsLink" class="external-link" href="#" target="_blank" rel="noopener noreferrer">
+          Open in Google Maps &rarr;
+        </a>
+        <button class="btn btn-secondary" onclick="copyReport()">Copy Result</button>
+      </div>
+    </div>
+
+    <div class="footer-note">
+      <div class="dev-credit">
+        Developer: <strong>Mahinur Rahman Saif</strong> &bull;
+        <a href="mailto:mahinurrahmansaif@gmail.com">mahinurrahmansaif@gmail.com</a>
+      </div>
+      <div>IP Geolocation Lookup v1.0.0</div>
+    </div>
+  </div>
+
+  <!-- Blocking Popup Modal (VPN Detected / Inspect IP Blocked) -->
+  <div class="popup-backdrop" id="blockPopup" role="dialog" aria-modal="true" aria-labelledby="popupTitle">
+    <div class="popup-card">
+      <span class="popup-badge" id="popupBadge">Access Blocked</span>
+      <h2 id="popupTitle">Security Alert</h2>
+      <p id="popupMessage">Access to this action is restricted.</p>
+      <div class="popup-actions" id="popupActions">
+        <button class="btn btn-danger" id="popupCloseBtn" onclick="closePopup()">Close &amp; Block</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const BLOCKED_IPS_KEY = "ip_finder_blocked_ips_v1";
+    let latestData = null;
+    let currentClientIP = null;
+    let isPermanentlyBlocked = false;
+
+    function getBlockedIPs() {
+      try {
+        const raw = localStorage.getItem(BLOCKED_IPS_KEY);
+        const list = raw ? JSON.parse(raw) : [];
+        return Array.isArray(list) ? list : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function permanentlyBlockIP(ip) {
+      if (!ip) return;
+      const list = getBlockedIPs();
+      if (!list.includes(ip)) {
+        list.push(ip);
+        try {
+          localStorage.setItem(BLOCKED_IPS_KEY, JSON.stringify(list));
+        } catch {}
+      }
+    }
+
+    function isIPBlocked(ip) {
+      if (!ip) return false;
+      return getBlockedIPs().includes(ip);
+    }
+
+    function showPopup({ badge, title, message, allowDismiss = true }) {
+      const backdrop = document.getElementById("blockPopup");
+      const closeBtn = document.getElementById("popupCloseBtn");
+      document.getElementById("popupBadge").textContent = badge || "Blocked";
+      document.getElementById("popupTitle").textContent = title || "Access Blocked";
+      document.getElementById("popupMessage").textContent = message || "";
+      closeBtn.style.display = allowDismiss ? "inline-block" : "none";
+      backdrop.classList.add("active");
+    }
+
+    function closePopup() {
+      if (isPermanentlyBlocked) return;
+      document.getElementById("blockPopup").classList.remove("active");
+    }
+
+    function triggerInspectBlock(reason = "Developer inspection attempt detected.") {
+      isPermanentlyBlocked = true;
+      if (currentClientIP) {
+        permanentlyBlockIP(currentClientIP);
+      }
+      const targetIp = currentClientIP || "your current session IP";
+      setLoading(true);
+      document.getElementById("ipInput").disabled = true;
+      setStatus(`IP ${targetIp} has been added to the permanent block list.`, "error");
+
+      showPopup({
+        badge: "Inspect Blocked • IP Banned",
+        title: "Inspection Not Allowed",
+        message: `${reason} IP address (${targetIp}) is permanently blocked in this browser.`,
+        allowDismiss: false
+      });
+    }
+
+    function enforceIPBanCheck(ip) {
+      if (isIPBlocked(ip)) {
+        isPermanentlyBlocked = true;
+        setLoading(true);
+        document.getElementById("ipInput").disabled = true;
+        document.getElementById("resultsSection").classList.remove("visible");
+        setStatus(`Blocked IP: ${ip}`, "error");
+        showPopup({
+          badge: "IP Permanently Blocked",
+          title: "Access Denied",
+          message: `The IP address ${ip} was blocked due to a previous inspect attempt and cannot use this lookup tool.`,
+          allowDismiss: false
+        });
+        return true;
+      }
+      return false;
+    }
+
+    function detectVpnHeuristic(ispText = "", asnText = "") {
+      const combined = `${ispText} ${asnText}`.toLowerCase();
+      const keywords = [
+        "vpn", "proxy", "tor", "hosting", "datacenter", "data center",
+        "cloud", "vps", "digitalocean", "linode", "vultr", "amazon",
+        "aws", "google cloud", "microsoft", "azure", "ovh", "hetzner",
+        "m247", "nordvpn", "expressvpn", "surfshark", "proton"
+      ];
+      return keywords.some((kw) => combined.includes(kw));
+    }
+
+    function isValidIP(ip) {
+      const ipv4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+      const ipv6 = /^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|::1|::)$/;
+      return ipv4.test(ip) || ipv6.test(ip);
+    }
+
+    function setStatus(message, type = "") {
+      const bar = document.getElementById("statusBar");
+      bar.textContent = message;
+      bar.className = "status-bar" + (type ? ` ${type}` : "");
+    }
+
+    function setLoading(isLoading) {
+      document.getElementById("lookupBtn").disabled = isLoading || isPermanentlyBlocked;
+      document.getElementById("myIpBtn").disabled = isLoading || isPermanentlyBlocked;
+    }
+
+    async function fetchFromPrimary(ip) {
+      const endpoint = ip ? `https://ipwho.is/${encodeURIComponent(ip)}` : `https://ipwho.is/`;
+      const response = await fetch(endpoint);
+      if (!response.ok) throw new Error("Primary API request failed.");
+      const data = await response.json();
+      if (!data.success) throw new Error(data.message || "Invalid IP address.");
+
+      const isp = (data.connection && (data.connection.isp || data.connection.org)) || "-";
+      const asn = (data.connection && data.connection.asn) ? `AS${data.connection.asn}` : "-";
+      const sec = data.security || {};
+      const isVpn = Boolean(sec.vpn || sec.proxy || sec.tor || sec.hosting) || detectVpnHeuristic(isp, asn);
+
+      return {
+        ip: data.ip,
+        isVpn,
+        vpnReason: sec.tor ? "Tor Node" : sec.vpn ? "VPN Detected" : sec.proxy ? "Proxy Detected" : sec.hosting ? "Hosting / Datacenter" : "VPN / Proxy Pattern",
+        country: data.country ? `${data.country} (${data.country_code})` : "-",
+        region: data.region || "-",
+        city: data.city || "-",
+        isp,
+        asn,
+        timezone: (data.timezone && data.timezone.id) || "-",
+        latitude: data.latitude,
+        longitude: data.longitude
+      };
+    }
+
+    async function fetchFromFallback(ip) {
+      const endpoint = ip ? `https://ipapi.co/${encodeURIComponent(ip)}/json/` : `https://ipapi.co/json/`;
+      const response = await fetch(endpoint);
+      if (!response.ok) throw new Error("Fallback API request failed.");
+      const data = await response.json();
+      if (data.error) throw new Error(data.reason || "Unable to resolve IP.");
+
+      const isp = data.org || "-";
+      const asn = data.asn || "-";
+      const isVpn = detectVpnHeuristic(isp, asn);
+
+      return {
+        ip: data.ip,
+        isVpn,
+        vpnReason: "VPN / Proxy / Hosting Heuristic",
+        country: data.country_name ? `${data.country_name} (${data.country_code})` : "-",
+        region: data.region || "-",
+        city: data.city || "-",
+        isp,
+        asn,
+        timezone: data.timezone || "-",
+        latitude: data.latitude,
+        longitude: data.longitude
+      };
+    }
+
+    function lookupMyIP() {
+      if (isPermanentlyBlocked) return;
+      document.getElementById("ipInput").value = "";
+      lookupIP(true);
+    }
+
+    async function lookupIP(isOwnIP = false) {
+      if (isPermanentlyBlocked) return;
+
+      const rawInput = document.getElementById("ipInput").value.trim();
+      const resultsSection = document.getElementById("resultsSection");
+
+      if (rawInput && !isValidIP(rawInput)) {
+        setStatus("Please enter a valid IPv4 or IPv6 address.", "error");
+        resultsSection.classList.remove("visible");
+        return;
+      }
+
+      if (rawInput && enforceIPBanCheck(rawInput)) {
+        return;
+      }
+
+      setLoading(true);
+      setStatus("Fetching IP geolocation & VPN status...");
+      resultsSection.classList.remove("visible");
+
+      try {
+        let info;
+        try {
+          info = await fetchFromPrimary(rawInput);
+        } catch {
+          info = await fetchFromFallback(rawInput);
+        }
+
+        if (isOwnIP || !rawInput) {
+          currentClientIP = info.ip;
+          if (enforceIPBanCheck(info.ip)) {
+            return;
+          }
+        }
+
+        latestData = info;
+        renderResult(info);
+
+        if (info.isVpn) {
+          setStatus(`VPN / Proxy detected on ${info.ip} — access blocked by popup.`, "error");
+          showPopup({
+            badge: "VPN / Proxy Blocked",
+            title: "VPN Connection Detected",
+            message: `A VPN, proxy, or anonymizer (${info.vpnReason}) was detected for IP ${info.ip}. Disable your VPN and try again.`,
+            allowDismiss: true
+          });
+        } else {
+          setStatus(`Location data loaded for ${info.ip} (No VPN detected).`, "success");
+        }
+      } catch (err) {
+        setStatus(`Lookup failed: ${err.message}`, "error");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function renderResult(info) {
+      document.getElementById("valIp").textContent = info.ip || "-";
+
+      const vpnEl = document.getElementById("valVpn");
+      if (info.isVpn) {
+        vpnEl.textContent = `BLOCKED (${info.vpnReason})`;
+        vpnEl.className = "info-value tag-vpn";
+      } else {
+        vpnEl.textContent = "Clean (No VPN)";
+        vpnEl.className = "info-value tag-safe";
+      }
+
+      document.getElementById("valCountry").textContent = info.country || "-";
+      document.getElementById("valRegion").textContent = info.region || "-";
+      document.getElementById("valCity").textContent = info.city || "-";
+      document.getElementById("valIsp").textContent = info.isp || "-";
+      document.getElementById("valAsn").textContent = info.asn || "-";
+      document.getElementById("valTimezone").textContent = info.timezone || "-";
+
+      const mapBox = document.getElementById("mapBox");
+      const mapFrame = document.getElementById("mapFrame");
+      const mapsLink = document.getElementById("googleMapsLink");
+
+      if (typeof info.latitude === "number" && typeof info.longitude === "number") {
+        const lat = info.latitude;
+        const lon = info.longitude;
+        document.getElementById("valCoords").textContent = `${lat}, ${lon}`;
+
+        const delta = 0.08;
+        const bbox = `${lon - delta},${lat - delta},${lon + delta},${lat + delta}`;
+        mapFrame.src = `https://www.openstreetmap.org/export/embed.html?bbox=${encodeURIComponent(bbox)}&layer=mapnik&marker=${lat},${lon}`;
+        mapsLink.href = `https://www.google.com/maps?q=${lat},${lon}`;
+        mapBox.style.display = "block";
+        mapsLink.style.display = "inline-block";
+      } else {
+        document.getElementById("valCoords").textContent = "-";
+        mapBox.style.display = "none";
+        mapsLink.style.display = "none";
+      }
+
+      const section = document.getElementById("resultsSection");
+      section.classList.remove("visible");
+      void section.offsetWidth;
+      section.classList.add("visible");
+    }
+
+    function copyReport() {
+      if (!latestData || isPermanentlyBlocked) return;
+      const text = [
+        `IP Address: ${latestData.ip}`,
+        `VPN Status: ${latestData.isVpn ? "VPN/Proxy Detected" : "Clean"}`,
+        `Country: ${latestData.country}`,
+        `Region: ${latestData.region}`,
+        `City: ${latestData.city}`,
+        `ISP: ${latestData.isp}`,
+        `ASN: ${latestData.asn}`,
+        `Timezone: ${latestData.timezone}`,
+        `Coordinates: ${latestData.latitude}, ${latestData.longitude}`
+      ].join("\n");
+
+      navigator.clipboard.writeText(text).then(() => {
+        setStatus("Result copied to clipboard.", "success");
+      }).catch(() => {
+        setStatus("Could not copy automatically. Please copy manually.", "error");
+      });
+    }
+
+    // Block right-click context menu & DevTools shortcuts
+    document.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      triggerInspectBlock("Right-click / Inspect menu is disabled.");
+    });
+
+    document.addEventListener("keydown", (e) => {
+      const key = e.key.toLowerCase();
+      if (
+        e.key === "F12" ||
+        (e.ctrlKey && e.shiftKey && ["i", "j", "c", "k"].includes(key)) ||
+        (e.metaKey && e.altKey && ["i", "j", "c"].includes(key)) ||
+        (e.ctrlKey && key === "u")
+      ) {
+        e.preventDefault();
+        triggerInspectBlock("Developer shortcut / View Source is blocked.");
+      } else if (e.key === "Enter" && document.activeElement && document.activeElement.id === "ipInput") {
+        lookupIP(false);
+      }
+    });
+
+    // Detect docked DevTools via large outer vs inner viewport delta on desktop
+    let devtoolsTriggered = false;
+    setInterval(() => {
+      if (devtoolsTriggered || isPermanentlyBlocked) return;
+      const widthDiff = window.outerWidth - window.innerWidth;
+      const heightDiff = window.outerHeight - window.innerHeight;
+      if (window.outerWidth > 0 && (widthDiff > 180 || heightDiff > 220)) {
+        devtoolsTriggered = true;
+        triggerInspectBlock("Browser DevTools window detected.");
+      }
+    }, 1200);
+
+    window.addEventListener("DOMContentLoaded", () => {
+      lookupMyIP();
+    });
+  </script>
+</body>
+            </html>
